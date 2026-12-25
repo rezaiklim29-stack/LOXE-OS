@@ -1,0 +1,55 @@
+
+name: Build LOXE OS
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Get LOXE Source
+        uses: actions/checkout@v4
+
+      - name: Install Build Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y live-build
+
+      - name: Configure LOXE OS
+        run: |
+          sudo lb config \
+            --distribution bookworm \
+            --architectures amd64 \
+            --binary-images iso-hybrid \
+            --debian-installer none \
+            --archive-areas "main contrib non-free-firmware"
+
+      - name: Install LOXE Packages
+        run: |
+          sudo mkdir -p config/package-lists
+          printf '%s\n' \
+            live-boot \
+            live-config \
+            task-xfce-desktop \
+            network-manager \
+            firefox-esr \
+            sudo \
+            xfce4-terminal \
+            > packages.txt
+          sudo cp packages.txt config/package-lists/loxe.list.chroot
+
+      - name: Build LOXE ISO
+        run: |
+          sudo lb build
+
+      - name: Save LOXE ISO
+        uses: actions/upload-artifact@v4
+        with:
+          name: LOXE-OS-ISO
+          path: "*.iso"
+          if-no-files-found: error
